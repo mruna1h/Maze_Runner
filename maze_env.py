@@ -23,7 +23,6 @@ def generate_solvable_maze(rows=8, cols=8, wall_prob=0.28):
                     queue.append((nr, nc))
 
 
-
 class MazeEnv:
     def __init__(self, cell_size=65, random_maze=True, rows=8, cols=8):
         if random_maze:
@@ -39,7 +38,7 @@ class MazeEnv:
                 [0, 0, 0, 0, 0, 0, 1, 0],
                 [0, 1, 1, 1, 1, 0, 0, 3]
             ])
-        
+
         self.rows, self.cols = self.grid.shape
         self.cell_size = cell_size
         self.width = self.cols * cell_size
@@ -54,12 +53,12 @@ class MazeEnv:
         self.state_space_size = self.rows * self.cols
 
         self.COLORS = {
-            "bg": (24, 24, 37),         
-            "path": (40, 42, 62),       
-            "wall": (243, 139, 168),    
-            "start": (137, 180, 250),   
-            "target": (166, 227, 161),  
-            "agent": (249, 226, 175),   
+            "bg": (24, 24, 37),
+            "path": (40, 42, 62),
+            "wall": (243, 139, 168),
+            "start": (137, 180, 250),
+            "target": (166, 227, 161),
+            "agent": (249, 226, 175),
             "trail": (137, 180, 250, 90)
         }
 
@@ -67,7 +66,7 @@ class MazeEnv:
         self.clock = None
 
     def _pos_to_state(self, pos):
-        return pos[0]*self.cols + pos[1]
+        return pos[0] * self.cols + pos[1]
 
     def reset(self):
         self.agent_pos = self.start_pos
@@ -98,7 +97,7 @@ class MazeEnv:
 
         return self._pos_to_state(self.agent_pos), reward, done
 
-    def render(self, fps=10, episode_label="Preview Mode", status_banner=None):
+    def render(self, fps=10, episode_label="Preview Mode", status_banner=None, q_table=None):
         if self.screen is None:
             pygame.init()
             self.screen = pygame.display.set_mode((self.width, self.height))
@@ -117,19 +116,33 @@ class MazeEnv:
         for r in range(self.rows):
             for c in range(self.cols):
                 rect = pygame.Rect(
-                    c*self.cell_size + pad,
-                    r*self.cell_size + pad,
-                    self.cell_size - 2*pad,
-                    self.cell_size - 2*pad
+                    c * self.cell_size + pad,
+                    r * self.cell_size + pad,
+                    self.cell_size - 2 * pad,
+                    self.cell_size - 2 * pad
                 )
                 cell_val = self.grid[r, c]
                 color = self.COLORS["wall"] if cell_val == 1 else self.COLORS["path"]
                 pygame.draw.rect(self.screen, color, rect, border_radius=10)
 
+        if q_table is not None:
+            arrow_font = pygame.font.SysFont("segoeuisymbol", 18, bold=True)
+            arrows = {0: "↑", 1: "↓", 2: "←", 3: "→"}
+            for r in range(self.rows):
+                for c in range(self.cols):
+                    if self.grid[r, c] in (0, 2):
+                        state = r * self.cols + c
+                        if np.any(q_table[state] != 0):
+                            best_act = int(np.argmax(q_table[state]))
+                            arrow_surf = arrow_font.render(arrows[best_act], True, (147, 153, 178))
+                            center = (c * self.cell_size + self.cell_size // 2,
+                                      r * self.cell_size + self.cell_size // 2)
+                            self.screen.blit(arrow_surf, arrow_surf.get_rect(center=center))
+
         sr, sc = self.start_pos
         start_rect = pygame.Rect(
-            sc*self.cell_size + 12,
-            sr*self.cell_size + 12,
+            sc * self.cell_size + 12,
+            sr * self.cell_size + 12,
             self.cell_size - 24,
             self.cell_size - 24
         )
@@ -137,32 +150,32 @@ class MazeEnv:
 
         tr, tc = self.target_pos
         target_center = (
-            tc*self.cell_size + self.cell_size//2,
-            tr*self.cell_size + self.cell_size//2
+            tc * self.cell_size + self.cell_size // 2,
+            tr * self.cell_size + self.cell_size // 2
         )
-        pygame.draw.circle(self.screen, self.COLORS["target"], target_center, self.cell_size//3)
+        pygame.draw.circle(self.screen, self.COLORS["target"], target_center, self.cell_size // 3)
 
         if len(self.path_history) > 1:
             points = [
-                (c*self.cell_size + self.cell_size//2, r*self.cell_size + self.cell_size//2)
+                (c * self.cell_size + self.cell_size // 2, r * self.cell_size + self.cell_size // 2)
                 for (r, c) in self.path_history
             ]
             pygame.draw.lines(self.screen, self.COLORS["start"], False, points, width=4)
 
         ar, ac = self.agent_pos
         agent_center = (
-            ac*self.cell_size + self.cell_size//2,
-            ar*self.cell_size + self.cell_size//2
+            ac * self.cell_size + self.cell_size // 2,
+            ar * self.cell_size + self.cell_size // 2
         )
-        pygame.draw.circle(self.screen, self.COLORS["agent"], agent_center, self.cell_size//3 - 2)
+        pygame.draw.circle(self.screen, self.COLORS["agent"], agent_center, self.cell_size // 3 - 2)
         pygame.draw.circle(self.screen, self.COLORS["bg"], agent_center, 6)
 
         if status_banner:
             overlay = pygame.Surface((self.width, self.height), pygame.SRCALPHA)
-            overlay.fill((17, 17, 27, 165))     # Dim background slightly
+            overlay.fill((17, 17, 27, 165))
             self.screen.blit(overlay, (0, 0))
 
-            box_w, box_h = int(self.width*0.82), 110
+            box_w, box_h = int(self.width * 0.82), 110
             box_rect = pygame.Rect(
                 (self.width - box_w) // 2,
                 (self.height - box_h) // 2,
@@ -198,7 +211,7 @@ if __name__ == "__main__":
     total_reward = 0.0
     reached = False
 
-    for step in range(500):
+    for step in range(1, 201):
         env.render(fps=12, episode_label=f"Untrained Random Agent | Step {step}")
         random_action = np.random.randint(0, 4)
         next_state, reward, done = env.step(random_action)
@@ -211,15 +224,15 @@ if __name__ == "__main__":
                 f"Solved in {step} steps  |  Total Reward: {total_reward:.1f}"
             )
             env.render(fps=12, episode_label="Solved!", status_banner=banner)
-            time.sleep(5.5)
+            time.sleep(2.5)
             break
 
     if not reached:
         fail_banner = (
             "TARGET NOT FOUND",
-            "Random agent ran out of moves after 100 steps"
+            f"Random agent ran out of moves after {step} steps"
         )
         env.render(fps=12, episode_label="Failed", status_banner=fail_banner)
-        time.sleep(5.0)
+        time.sleep(2.0)
 
     env.close()
